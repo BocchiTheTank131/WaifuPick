@@ -15,7 +15,6 @@
       --text: #f7f1fa;
       --muted: #c8bbd0;
       --pink: #f6aec6;
-      --ink: #322336;
       font: 100%/1.5 "Trebuchet MS", system-ui, sans-serif;
       background: var(--background);
       color: var(--text);
@@ -42,19 +41,11 @@
 
     .preview {
       position: relative;
-      display: grid;
-      place-items: center;
       width: 100%;
       aspect-ratio: 1;
       overflow: hidden;
-      border: 1px solid #e0d3e6;
+      border: 1px solid var(--border);
       border-radius: 1rem;
-      background: #f7f1fa;
-      color: var(--ink);
-    }
-
-    .preview:has(img:not([hidden])) {
-      border-color: var(--border);
       background: #1b1821;
     }
 
@@ -66,82 +57,39 @@
       object-fit: contain;
     }
 
-    .empty {
+    .loading {
+      position: absolute;
+      inset: 0;
       display: grid;
       place-items: center;
-      width: 75%;
-      aspect-ratio: 1;
-      border: 1px dashed #ccb9d8;
-      border-radius: 50%;
+      background: #1b182199;
     }
 
-    .empty::before {
-      content: "";
-      position: absolute;
-      width: 58%;
-      aspect-ratio: 1;
-      border: 1px solid #e2d5e9;
-      border-radius: 50%;
-      pointer-events: none;
-    }
-
-    .empty-content {
+    .loading-label {
       display: grid;
       justify-items: center;
-      gap: .85rem;
-      width: 78%;
-      font-size: clamp(.875rem, 2.7vw, 1rem);
-      line-height: 1.35;
+      gap: .5rem;
+      padding: .85rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: .75rem;
+      background: var(--surface);
+      font-size: .875rem;
     }
 
-    .cat-mark {
-      display: grid;
-      place-items: center;
-      width: clamp(3rem, 11vw, 4.5rem);
-      aspect-ratio: 1;
-      border: 1px solid #dfafcf;
+    .spinner {
+      width: 1.5rem;
+      height: 1.5rem;
+      border: 2px solid var(--border);
+      border-top-color: var(--pink);
       border-radius: 50%;
-      background: #f4dee9;
-      color: #774867;
+      animation: spin .8s linear infinite;
     }
 
-    .cat-face {
-      position: relative;
-      width: 1.6rem;
-      height: 1.14rem;
-      margin-top: .25rem;
-      border: 2px solid currentColor;
-      border-top: 0;
-      border-radius: .3rem .3rem .6rem .6rem;
+    @keyframes spin { to { transform: rotate(1turn); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .spinner { animation: none; }
     }
-
-    .cat-face::before, .cat-face::after {
-      content: "";
-      position: absolute;
-      top: -.25rem;
-      width: .56rem;
-      height: .56rem;
-      border: solid currentColor;
-      border-width: 2px 0 0 2px;
-      border-radius: 2px 0 0;
-      transform: rotate(28deg);
-    }
-
-    .cat-face::before { left: -.06rem; }
-    .cat-face::after { right: -.06rem; transform: scaleX(-1) rotate(28deg); }
-
-    .cat-eyes {
-      position: absolute;
-      left: .31rem;
-      top: .42rem;
-      width: .19rem;
-      height: .19rem;
-      border-radius: 50%;
-      background: currentColor;
-      box-shadow: .55rem 0 currentColor;
-    }
-
-    .empty p { margin: 0; }
 
     .controls {
       display: flex;
@@ -252,15 +200,10 @@
     <h1>Neko Picker</h1>
 
     <div class="preview" id="preview">
-      <div class="empty" id="empty">
-        <div class="empty-content">
-          <div class="cat-mark" aria-hidden="true">
-            <span class="cat-face"><span class="cat-eyes"></span></span>
-          </div>
-          <p>Pick a category and<br>press Generate.</p>
-        </div>
-      </div>
       <img id="result-image" alt="" hidden>
+      <div class="loading" id="loading" aria-hidden="true" hidden>
+        <div class="loading-label"><span class="spinner"></span>Loading…</div>
+      </div>
     </div>
 
     <form class="controls" id="controls">
@@ -300,7 +243,7 @@
     const button = document.querySelector("#generate");
     const download = document.querySelector("#download");
     const preview = document.querySelector("#preview");
-    const empty = document.querySelector("#empty");
+    const loading = document.querySelector("#loading");
     const status = document.querySelector("#status");
     const credit = document.querySelector("#credit");
     const readableNames = {
@@ -419,7 +362,7 @@
       button.setAttribute("aria-disabled", "true");
       category.disabled = true;
       preview.setAttribute("aria-busy", "true");
-      button.textContent = "Loading…";
+      loading.hidden = false;
       setStatus("Loading " + label + "…");
 
       try {
@@ -447,7 +390,6 @@
         download.href = image.src;
         download.download = url.pathname.split("/").pop();
         URL.revokeObjectURL(previousImage.src);
-        empty.hidden = true;
         download.hidden = false;
         showCredit(result);
         setStatus(label + (result.anime_name ? " GIF" : " image") + " loaded.");
@@ -457,10 +399,11 @@
         button.removeAttribute("aria-disabled");
         category.disabled = false;
         preview.removeAttribute("aria-busy");
-        button.textContent = "Generate";
+        loading.hidden = true;
       }
     });
 
+    form.requestSubmit();
     loadCategories();
   </script>
 </body>
