@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24212c">
+  <meta name="description" content="Pick a category and fetch a random anime image or GIF from nekos.best.">
+  <title>Neko Picker</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #24212c;
+      --surface: #302b3a;
+      --border: #594e65;
+      --text: #f7f1fa;
+      --muted: #c8bbd0;
+      --pink: #f6aec6;
+      --ink: #322336;
+      font: 100%/1.5 "Trebuchet MS", system-ui, sans-serif;
+      background: var(--background);
+      color: var(--text);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+
+    .picker {
+      width: min(calc(100% - 2rem), clamp(23rem, 66svh, 42rem));
+      margin-inline: auto;
+      padding-block: clamp(1.5rem, 5svh, 3.5rem) 1.5rem;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 1rem;
+      font-size: clamp(1.625rem, 4vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -.045em;
+      line-height: 1.15;
+    }
+
+    .preview {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      aspect-ratio: 1;
+      overflow: hidden;
+      border: 1px solid #e0d3e6;
+      border-radius: 1rem;
+      background: #f7f1fa;
+      color: var(--ink);
+    }
+
+    .preview:has(img:not([hidden])) {
+      border-color: var(--border);
+      background: #1b1821;
+    }
+
+    .preview img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .empty {
+      display: grid;
+      place-items: center;
+      width: 75%;
+      aspect-ratio: 1;
+      border: 1px dashed #ccb9d8;
+      border-radius: 50%;
+    }
+
+    .empty::before {
+      content: "";
+      position: absolute;
+      width: 58%;
+      aspect-ratio: 1;
+      border: 1px solid #e2d5e9;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .empty-content {
+      display: grid;
+      justify-items: center;
+      gap: .85rem;
+      width: 78%;
+      font-size: clamp(.875rem, 2.7vw, 1rem);
+      line-height: 1.35;
+    }
+
+    .cat-mark {
+      display: grid;
+      place-items: center;
+      width: clamp(3rem, 11vw, 4.5rem);
+      aspect-ratio: 1;
+      border: 1px solid #dfafcf;
+      border-radius: 50%;
+      background: #f4dee9;
+      color: #774867;
+    }
+
+    .cat-face {
+      position: relative;
+      width: 1.6rem;
+      height: 1.14rem;
+      margin-top: .25rem;
+      border: 2px solid currentColor;
+      border-top: 0;
+      border-radius: .3rem .3rem .6rem .6rem;
+    }
+
+    .cat-face::before, .cat-face::after {
+      content: "";
+      position: absolute;
+      top: -.25rem;
+      width: .56rem;
+      height: .56rem;
+      border: solid currentColor;
+      border-width: 2px 0 0 2px;
+      border-radius: 2px 0 0;
+      transform: rotate(28deg);
+    }
+
+    .cat-face::before { left: -.06rem; }
+    .cat-face::after { right: -.06rem; transform: scaleX(-1) rotate(28deg); }
+
+    .cat-eyes {
+      position: absolute;
+      left: .31rem;
+      top: .42rem;
+      width: .19rem;
+      height: .19rem;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: .55rem 0 currentColor;
+    }
+
+    .empty p { margin: 0; }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: .625rem;
+      margin-top: 1rem;
+    }
+
+    .category-control { position: relative; min-width: 0; }
+
+    .category-control::after {
+      content: "";
+      position: absolute;
+      right: .9rem;
+      top: 50%;
+      width: .45rem;
+      height: .45rem;
+      border: solid var(--muted);
+      border-width: 0 1.5px 1.5px 0;
+      transform: translateY(-70%) rotate(45deg);
+      pointer-events: none;
+    }
+
+    button, select {
+      min-height: 2.875rem;
+      border: 1px solid transparent;
+      border-radius: .625rem;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button {
+      min-width: 7.5rem;
+      padding: .5rem 1rem;
+      background: var(--pink);
+      color: #311d2b;
+      font-weight: 700;
+    }
+
+    button:hover:not([aria-disabled="true"]) { background: #ffc5d8; }
+    button[aria-disabled="true"], select:disabled { cursor: wait; opacity: .75; }
+
+    select {
+      appearance: none;
+      width: 9.25rem;
+      max-width: 100%;
+      padding: .5rem 2rem .5rem .85rem;
+      border-color: var(--border);
+      background: var(--surface);
+      color: var(--text);
+      text-overflow: ellipsis;
+    }
+
+    select:hover:not(:disabled) { border-color: #9b85a8; }
+
+    :is(button, select, a):focus-visible {
+      outline: 2px solid var(--pink);
+      outline-offset: 3px;
+    }
+
+    .status, .credit {
+      margin: .7rem 0 0;
+      font-size: .875rem;
+      overflow-wrap: anywhere;
+    }
+
+    .status:not(.sr-only) { color: #ffd3df; }
+    .credit { color: var(--muted); }
+
+    footer {
+      margin-top: 1rem;
+      color: var(--muted);
+      font-size: .8125rem;
+    }
+
+    a { color: inherit; text-underline-offset: .2em; }
+    a:hover { color: var(--text); }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <main class="picker">
+    <h1>Neko Picker</h1>
+
+    <div class="preview" id="preview">
+      <div class="empty" id="empty">
+        <div class="empty-content">
+          <div class="cat-mark" aria-hidden="true">
+            <span class="cat-face"><span class="cat-eyes"></span></span>
+          </div>
+          <p>Pick a category and<br>press Generate.</p>
+        </div>
+      </div>
+      <img id="result-image" alt="" hidden>
+    </div>
+
+    <form class="controls" id="controls">
+      <button type="submit" id="generate">Generate</button>
+      <div class="category-control">
+        <label class="sr-only" for="category">Category</label>
+        <select id="category">
+          <optgroup label="Images">
+            <option value="husbando">Husbando</option>
+            <option value="kitsune">Kitsune</option>
+            <option value="neko" selected>Neko</option>
+            <option value="waifu">Waifu</option>
+          </optgroup>
+          <optgroup label="GIFs">
+            <option value="blush">Blush</option>
+            <option value="dance">Dance</option>
+            <option value="hug">Hug</option>
+            <option value="pat">Pat</option>
+            <option value="smile">Smile</option>
+            <option value="wave">Wave</option>
+          </optgroup>
+        </select>
+      </div>
+    </form>
+    <p class="status sr-only" id="status" role="status"></p>
+    <p class="credit" id="credit" hidden></p>
+    <noscript><p class="status">Enable JavaScript to generate images.</p></noscript>
+
+    <footer>Powered by <a href="https://nekos.best/" target="_blank" rel="noopener noreferrer">nekos.best</a></footer>
+  </main>
+
+  <script>
+    const api = "https://nekos.best/api/v2";
+    const form = document.querySelector("#controls");
+    const category = document.querySelector("#category");
+    const button = document.querySelector("#generate");
+    const preview = document.querySelector("#preview");
+    const empty = document.querySelector("#empty");
+    const status = document.querySelector("#status");
+    const credit = document.querySelector("#credit");
+    const readableNames = {
+      blowkiss: "Blow kiss", facepalm: "Facepalm", handhold: "Hold hands",
+      highfive: "High five", lappillow: "Lap pillow", tableflip: "Table flip",
+      teehee: "Tee hee", thumbsup: "Thumbs up"
+    };
+
+    function labelFor(name) {
+      return readableNames[name] ?? name.charAt(0).toUpperCase() + name.slice(1);
+    }
+
+    async function loadCategories() {
+      try {
+        const response = await fetch(api + "/endpoints", { signal: AbortSignal.timeout(6000) });
+        if (!response.ok) return;
+
+        const endpoints = Object.entries(await response.json());
+        const groups = [["Images", "png"], ["GIFs", "gif"]].map(([label, format]) => {
+          const group = document.createElement("optgroup");
+          group.label = label;
+          const names = endpoints
+            .filter(([name, info]) => /^[a-z0-9]+$/.test(name) && info?.format === format)
+            .map(([name]) => name)
+            .sort((first, second) => labelFor(first).localeCompare(labelFor(second)));
+          for (const name of names) group.append(new Option(labelFor(name), name));
+          return group;
+        }).filter(group => group.children.length);
+        if (!groups.length) return;
+
+        const selected = category.value;
+        category.replaceChildren(...groups);
+        if (Array.from(category.options).some(option => option.value === selected)) {
+          category.value = selected;
+        }
+      } catch {
+        // The built-in categories also work when discovery is unavailable.
+      }
+    }
+
+    function setStatus(message, visible = false) {
+      status.classList.toggle("sr-only", !visible);
+      status.textContent = message;
+    }
+
+    function httpsUrl(value) {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" ? url : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function showCredit(result) {
+      credit.replaceChildren();
+      if (result.artist_name) {
+        credit.append("Art by ");
+        const source = httpsUrl(result.source_url) ?? httpsUrl(result.artist_href);
+        if (source) {
+          const link = document.createElement("a");
+          link.href = source.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = result.artist_name;
+          credit.append(link);
+        } else {
+          credit.append(result.artist_name);
+        }
+      } else if (result.anime_name) {
+        credit.append("From " + result.anime_name);
+      }
+      credit.hidden = !credit.hasChildNodes();
+    }
+
+    function loadImage(url, signal) {
+      return new Promise((resolve, reject) => {
+        const image = new Image();
+
+        function finish(error) {
+          image.onload = null;
+          image.onerror = null;
+          signal.removeEventListener("abort", abort);
+          if (error) {
+            image.removeAttribute("src");
+            reject(error);
+          } else {
+            resolve(image);
+          }
+        }
+
+        function abort() { finish(signal.reason); }
+
+        image.onload = () => finish();
+        image.onerror = () => finish(new Error("Media unavailable"));
+        if (signal.aborted) {
+          abort();
+          return;
+        }
+        signal.addEventListener("abort", abort, { once: true });
+        image.src = url;
+      });
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (button.getAttribute("aria-disabled") === "true") return;
+
+      const selected = category.value;
+      const label = category.selectedOptions[0].text;
+      button.setAttribute("aria-disabled", "true");
+      category.disabled = true;
+      preview.setAttribute("aria-busy", "true");
+      button.textContent = "Loading…";
+      setStatus("Loading " + label + "…");
+
+      try {
+        const signal = AbortSignal.timeout(18000);
+        const response = await fetch(api + "/" + encodeURIComponent(selected), {
+          cache: "no-store", signal
+        });
+        if (response.status === 429) {
+          setStatus("Too many requests. Wait a moment, then try Generate again.", true);
+          return;
+        }
+        if (!response.ok) throw new Error("Request failed");
+
+        const result = (await response.json()).results?.[0];
+        const url = httpsUrl(result?.url);
+        if (!url) throw new Error("Image URL unavailable");
+
+        const image = await loadImage(url.href, signal);
+        image.alt = result.anime_name
+          ? label + " GIF from " + result.anime_name
+          : label + " illustration" + (result.artist_name ? " by " + result.artist_name : "");
+        image.id = "result-image";
+        document.querySelector("#result-image").replaceWith(image);
+        empty.hidden = true;
+        showCredit(result);
+        setStatus(label + (result.anime_name ? " GIF" : " image") + " loaded.");
+      } catch {
+        setStatus("Couldn’t load the image. Try Generate again.", true);
+      } finally {
+        button.removeAttribute("aria-disabled");
+        category.disabled = false;
+        preview.removeAttribute("aria-busy");
+        button.textContent = "Generate";
+      }
+    });
+
+    loadCategories();
+  </script>
+</body>
+</html>
