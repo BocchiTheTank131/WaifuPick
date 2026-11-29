@@ -165,7 +165,7 @@
       pointer-events: none;
     }
 
-    button, select {
+    button, select, .download {
       min-height: 2.875rem;
       border: 1px solid transparent;
       border-radius: .625rem;
@@ -173,12 +173,15 @@
       cursor: pointer;
     }
 
-    button {
+    button, .download {
       min-width: 7.5rem;
       padding: .5rem 1rem;
+      font-weight: 700;
+    }
+
+    button {
       background: var(--pink);
       color: #311d2b;
-      font-weight: 700;
     }
 
     button:hover:not([aria-disabled="true"]) { background: #ffc5d8; }
@@ -196,6 +199,18 @@
     }
 
     select:hover:not(:disabled) { border-color: #9b85a8; }
+
+    .download {
+      display: inline-grid;
+      place-items: center;
+      margin-top: .625rem;
+      border-color: var(--border);
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .download:hover { border-color: #9b85a8; }
 
     :is(button, select, a):focus-visible {
       outline: 2px solid var(--pink);
@@ -270,6 +285,7 @@
         </select>
       </div>
     </form>
+    <a class="download" id="download" download hidden>Download</a>
     <p class="status sr-only" id="status" role="status"></p>
     <p class="credit" id="credit" hidden></p>
     <noscript><p class="status">Enable JavaScript to generate images.</p></noscript>
@@ -282,6 +298,7 @@
     const form = document.querySelector("#controls");
     const category = document.querySelector("#category");
     const button = document.querySelector("#generate");
+    const download = document.querySelector("#download");
     const preview = document.querySelector("#preview");
     const empty = document.querySelector("#empty");
     const status = document.querySelector("#status");
@@ -359,7 +376,11 @@
       credit.hidden = !credit.hasChildNodes();
     }
 
-    function loadImage(url, signal) {
+    async function loadImage(url, signal) {
+      const response = await fetch(url, { cache: "reload", signal });
+      if (!response.ok) throw new Error("Media unavailable");
+
+      const file = URL.createObjectURL(await response.blob());
       return new Promise((resolve, reject) => {
         const image = new Image();
 
@@ -369,6 +390,7 @@
           signal.removeEventListener("abort", abort);
           if (error) {
             image.removeAttribute("src");
+            URL.revokeObjectURL(file);
             reject(error);
           } else {
             resolve(image);
@@ -384,7 +406,7 @@
           return;
         }
         signal.addEventListener("abort", abort, { once: true });
-        image.src = url;
+        image.src = file;
       });
     }
 
@@ -420,8 +442,13 @@
           ? label + " GIF from " + result.anime_name
           : label + " illustration" + (result.artist_name ? " by " + result.artist_name : "");
         image.id = "result-image";
-        document.querySelector("#result-image").replaceWith(image);
+        const previousImage = document.querySelector("#result-image");
+        previousImage.replaceWith(image);
+        download.href = image.src;
+        download.download = url.pathname.split("/").pop();
+        URL.revokeObjectURL(previousImage.src);
         empty.hidden = true;
+        download.hidden = false;
         showCredit(result);
         setStatus(label + (result.anime_name ? " GIF" : " image") + " loaded.");
       } catch {
